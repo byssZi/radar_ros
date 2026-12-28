@@ -1,0 +1,7 @@
+<launch>
+  <arg name="config_path" default="$(find radar_ros)/config/config.yaml"/>
+
+  <node pkg="radar_ros" type="radar_ros_node" name="radar_candrive" output="screen">
+    <param name="config_path" value="$(arg config_path)"/>
+  </node>
+</launch>

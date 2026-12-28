@@ -1,0 +1,82 @@
+# radar_ros 配置文件（大陆 ARS408 / SRR308 毫米波雷达，结构参考 rslidar_sdk 的 config.yaml）
+# common：所有雷达共用的参数
+# radar ：雷达列表，有几个雷达就写几项。驱动会为每一项各开一个 CAN 套接字和接收线程，并按 ros 段发布各自的话题
+common:
+  setup_can_interface: true     # true ：启动时把用到的 CAN 口 down/up 并设置波特率（需要 sudo 免密）
+                                # false：CAN 口已由系统配置好，节点不再改动
+  can_bitrate: 500000           # CAN 波特率，ARS408/SRR308 为 500Kbps
+  base_frame_id: base_link      # 车体坐标系。设置后：按各雷达的 extrinsic 把目标/聚簇变换到该坐标系发布，
+                                # 并广播静态 TF（base_frame ← 各雷达）；留空则按雷达自身坐标系发布、不广播 TF
+  odom_topic: /odomData         # 自车惯导话题（radar_ros/Localization），提供角速度
+  chassis_topic: /chassis       # 自车底盘话题（radar_ros/ChassisReport），提供车速与档位
+
+radar:
+  - driver:
+      can_port: can0            # 雷达接在哪个 CAN 口：can0 / can1
+      radar_id: 0               # 雷达传感器 ID(0~7)，与 cansend 200#82... 配置的一致，报文 ID = 0x600 + ID×16
+      input_ego_motion: true    # 是否向该雷达输入自车速度/角速度(SpeedInformation 0x300 / YawRate 0x301)，默认 false。
+                                # 输入后雷达输出的是目标绝对速度，驱动会减去自车车速换算回相对速度再发布
+    extrinsic:                  # 标定位姿：雷达坐标系 → base_frame_id，整段可省略（缺省全为 0，即与车体坐标系重合）
+      x: 0.3                    # 雷达原点在车体坐标系下的位置，单位 m
+      y: 13.93
+      z: -2.4
+      roll: 0.0                 # 雷达坐标系相对车体坐标系的姿态，单位 deg，按 ZYX(yaw→pitch→roll) 顺序
+      pitch: 0.0
+      yaw: 91.673               # 雷达 x 轴（朝向）相对车体坐标系 x 轴的角度，逆时针为正
+    ros:
+      ros_frame_id: radar_front                     # 雷达自身坐标系；设置了 base_frame_id 时各雷达不能重名
+      ros_send_object_topic: /ars_40X/objects_front   # object 模式的目标列表话题
+      ros_send_cluster_topic: /ars_40X/clusters_front # cluster 模式的聚簇列表话题
+      ros_send_status_topic: /ars_40X/status_can0id0  # 雷达状态话题
+  - driver:
+      can_port: can0
+      radar_id: 1
+      input_ego_motion: false
+    extrinsic:                  # 尚未标定（原 params_candrive.yaml 中 RT_back 为单位阵）
+      x: 0.0
+      y: 0.0
+      z: 0.0
+      roll: 0.0
+      pitch: 0.0
+      yaw: 0.0
+    ros:
+      ros_frame_id: radar_back
+      ros_send_object_topic: /ars_40X/objects_back
+      ros_send_cluster_topic: /ars_40X/clusters_back
+      ros_send_status_topic: /ars_40X/status_can0id1
+  - driver:
+      can_port: can1
+      radar_id: 0
+      input_ego_motion: false
+    extrinsic:
+      x: -0.5
+      y: 13.55
+      z: -2.4
+      roll: 0.0
+      pitch: 0.0
+      yaw: 134.416
+    ros:
+      ros_frame_id: radar_left
+      ros_send_object_topic: /ars_40X/objects_left
+      ros_send_cluster_topic: /ars_40X/clusters_left
+      ros_send_status_topic: /ars_40X/status_can1id0
+  - driver:
+      can_port: can1
+      radar_id: 1
+      input_ego_motion: false
+    extrinsic:
+      x: 0.1
+      y: 13.55
+      z: -2.4
+      roll: 0.0
+      pitch: 0.0
+      yaw: 45.837
+    ros:
+      ros_frame_id: radar_right
+      ros_send_object_topic: /ars_40X/objects_right
+      ros_send_cluster_topic: /ars_40X/clusters_right
+      ros_send_status_topic: /ars_40X/status_can1id1
+
+# 以上 extrinsic 由原 cfg/params_candrive.yaml 的 RT_front / RT_left / RT_right 换算而来：
+#   x y z = 矩阵第 4 列，yaw = atan2(R[1][0], R[0][0])，三个矩阵均为纯绕 z 轴旋转 + 平移，可无损换算。
+# 换算后的数值仍表达在原来的车体坐标系里（x 向右、y 向前），与原滤波节点的输出一致。
